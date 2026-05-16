@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مصدر للتحول الرقمي | بوابة الربط الذكية</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap');
+        body { font-family: 'Cairo', sans-serif; background-color: #0f172a; color: white; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .card { background: #1e293b; padding: 2.5rem; border-radius: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); text-align: center; max-width: 450px; width: 90%; border: 1px solid #334155; }
+        .logo { font-size: 28px; font-weight: 700; color: #10b981; margin-bottom: 0.5rem; }
+        input { width: 100%; padding: 12px; margin-top: 15px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: white; text-align: center; font-family: 'Cairo'; box-sizing: border-box; }
+        #qr-container { background: white; padding: 20px; border-radius: 15px; margin: 20px auto; width: 260px; height: 260px; display: none; justify-content: center; align-items: center; }
+        #qr-code { width: 100%; height: auto; }
+        .btn { background: #10b981; color: white; border: none; padding: 12px 30px; border-radius: 8px; cursor: pointer; font-weight: bold; width: 100%; margin-top: 20px; }
+        .status { margin-top: 20px; padding: 12px; border-radius: 10px; font-size: 14px; background: #334155; color: #cbd5e1; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div class="logo">مصدر للتحول الرقمي</div>
+    
+    <div id="setup-step">
+        <p>أدخل اسم العميل لبدء عملية الربط</p>
+        <input type="text" id="client-name" placeholder="مثال: Masdar_Client_2026">
+        <button id="start-btn" class="btn" onclick="startProvisioning()">بدء الإنشاء الآلي</button>
+    </div>
+
+    <div id="qr-step" style="display:none;">
+        <div id="qr-container">
+            <div id="loading-spinner" style="color: #1e293b; font-weight: bold;">جاري جلب الـ QR...</div>
+            <img id="qr-code" style="display:none;" alt="WhatsApp QR">
+        </div>
+        <div id="status-text" class="status">جاري التواصل مع بوابة n8n...</div>
+    </div>
+</div>
+
+<script>
+    // الإعدادات المحدثة لربط n8n بالباك إند
+    const CONFIG = {
+        n8nWebhook: "https://n8n.digitalsigma.net/webhook/masdar-provisioning",
+        evolutionBase: "https://wa.ai.masdar-it.com",
+        apiKey: "Masdar_Secure_API_2026"
+    };
+
+    let currentInstance = "";
+
+    async function startProvisioning() {
+        const nameInput = document.getElementById('client-name').value.trim();
+        const statusText = document.getElementById('status-text');
+
+        if (!nameInput) return alert("يرجى إدخال اسم العميل");
+        
+        currentInstance = nameInput.replace(/\s+/g, '_');
+        document.getElementById('setup-step').style.display = "none";
+        document.getElementById('qr-step').style.display = "block";
+        
+        statusText.innerText = "جاري إرسال الطلب لـ n8n لمعالجة الإنشاء... ⏳";
+
+        try {
+            // الخطوة 1: نكلم n8n عشان هو اللي يكلم الباك إند
+            const response = await fetch(CONFIG.n8nWebhook, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ "name": currentInstance })
+            });
+
+            if (response.ok) {
+                statusText.innerText = "تم الإنشاء بنجاح! جاري سحب كود الـ QR... ✅";
+                // الخطوة 2: نبدأ نسحب الـ QR كود مباشرة من الباك إند
+                startPolling();
+            } else {
+                statusText.innerText = "حدث خطأ في n8n.. تأكد من تفعيل الورك فلو ❌";
+            }
+        } catch (error) {
+            statusText.innerText = "فشل الاتصال بـ n8n ❌";
+        }
+    }
+
+    async function fetchQR() {
+        const qrImg = document.getElementById('qr-code');
+        const statusText = document.getElementById('status-text');
+        try {
+            const response = await fetch(`${CONFIG.evolutionBase}/instance/connect/${currentInstance}`, {
+                method: 'GET',
+                headers: { 'apikey': CONFIG.apiKey }
+            });
+            const data = await response.json();
+            if (data.base64) {
+                qrImg.src = data.base64;
+                qrImg.style.display = "block";
+                document.getElementById('qr-container').style.display = "flex";
+                document.getElementById('loading-spinner').style.display = "none";
+                statusText.innerText = "تم توليد الكود بنجاح! امسح الآن ✅";
+                return false;
+            } else if (data.status === "connected") {
+                statusText.innerText = "تم الربط! العميل متصل الآن 🎉";
+                return true;
+            }
+        } catch (e) { return false; }
+    }
+
+    function startPolling() {
+        fetchQR();
+        setInterval(fetchQR, 20000);
+    }
+</script>
+</body>
+</html>
